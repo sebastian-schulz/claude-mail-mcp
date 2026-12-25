@@ -19,7 +19,7 @@
 import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 import { buffer } from "node:stream/consumers";
-import { ImapFlow, ImapFlowOptions, FetchMessageObject, MailboxObject } from "imapflow";
+import { ImapFlow, ImapFlowOptions, FetchMessageObject, ListResponse } from "imapflow";
 import { simpleParser, ParsedMail } from "mailparser";
 import { config } from "./config.js";
 import {
@@ -220,7 +220,7 @@ export class ImapClient {
 
   // ── Mailbox management (folder operations) ──────────────────────────────
 
-  private async mailboxList(client: ImapFlow): Promise<MailboxObject[]> {
+  private async mailboxList(client: ImapFlow): Promise<ListResponse[]> {
     return await client.list();
   }
 
