@@ -22,7 +22,7 @@ import { ClientPool } from "./client-pool.js";
 import { registerMailTools } from "./tools-mail.js";
 import { registerCalendarTools } from "./tools-calendar.js";
 
-const VERSION = "0.2.1";
+const VERSION = "0.2.2-folders.1";
 
 function log(
   level: "debug" | "info" | "warn" | "error",
