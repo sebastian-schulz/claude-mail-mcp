@@ -75,6 +75,94 @@ export function registerMailTools(
   );
 
   server.registerTool(
+    "create_folder",
+    {
+      description:
+        "Create a new IMAP mailbox (folder). The parent path must already exist (e.g. 'Gespeichert/Neu' requires 'Gespeichert'). Optionally subscribes it right away (default true). Non-ASCII names are encoded as modified UTF-7 automatically.",
+      inputSchema: {
+        path: z
+          .string()
+          .min(1)
+          .describe("Full folder path, e.g. 'Rechnungen/Sonstiges' (delimiter from the server, usually '/')"),
+        subscribe: z
+          .boolean()
+          .optional()
+          .describe("Also SUBSCRIBE the new folder (default true)"),
+        account: accountSchema,
+      },
+    },
+    async ({ path, subscribe, account }) => {
+      const { imap } = pool.for(account);
+      return asJson(await imap.createMailbox(path, { subscribe }));
+    }
+  );
+
+  server.registerTool(
+    "rename_folder",
+    {
+      description:
+        "Rename/move an IMAP mailbox, including across hierarchy levels (e.g. 'Gespeichert/AWK' → 'Gespeichert/Agnetha/AWK'). DESTRUCTIVE-ISH: refuses if the target already exists, if the source is missing, or if the source is INBOX. Note: some servers (IONOS observed) do not carry subscriptions over a RENAME — verify with list_folders and re-subscribe if needed.",
+      inputSchema: {
+        from_path: z.string().min(1).describe("Current folder path"),
+        to_path: z.string().min(1).describe("New folder path (must not exist yet)"),
+        account: accountSchema,
+      },
+    },
+    async ({ from_path, to_path, account }) => {
+      const { imap } = pool.for(account);
+      return asJson(await imap.renameMailbox(from_path, to_path));
+    }
+  );
+
+  server.registerTool(
+    "delete_folder",
+    {
+      description:
+        "Delete an IMAP mailbox. DESTRUCTIVE: only allowed when the folder is EMPTY (checked via STATUS MESSAGES first) and never for INBOX or special-use system folders (Sent/Drafts/Trash/Junk).",
+      inputSchema: {
+        path: z.string().min(1).describe("Folder path to delete (must be empty)"),
+        account: accountSchema,
+      },
+    },
+    async ({ path, account }) => {
+      const { imap } = pool.for(account);
+      return asJson(await imap.deleteMailbox(path));
+    }
+  );
+
+  server.registerTool(
+    "subscribe_folder",
+    {
+      description:
+        "SUBSCRIBE an existing IMAP mailbox so it shows up in clients that only list subscribed folders. Idempotent.",
+      inputSchema: {
+        path: z.string().min(1).describe("Folder path to subscribe"),
+        account: accountSchema,
+      },
+    },
+    async ({ path, account }) => {
+      const { imap } = pool.for(account);
+      return asJson(await imap.subscribeMailbox(path));
+    }
+  );
+
+  server.registerTool(
+    "unsubscribe_folder",
+    {
+      description:
+        "UNSUBSCRIBE an IMAP mailbox (e.g. to clean up ghost subscriptions left behind by a rename). Idempotent. The folder itself and its messages are kept.",
+      inputSchema: {
+        path: z.string().min(1).describe("Folder path to unsubscribe"),
+        account: accountSchema,
+      },
+    },
+    async ({ path, account }) => {
+      const { imap } = pool.for(account);
+      return asJson(await imap.unsubscribeMailbox(path));
+    }
+  );
+
+  server.registerTool(
     "list_messages",
     {
       description:
@@ -168,6 +256,37 @@ export function registerMailTools(
     async ({ mailbox, uid, account }) => {
       const { imap } = pool.for(account);
       return asJson(await imap.getMessage(mailbox, uid));
+    }
+  );
+
+  server.registerTool(
+    "get_attachment",
+    {
+      description:
+        "Fetch ONE attachment of one message and return its bytes inline as base64, plus filename, content_type, decoded size and sha256 (hex) for integrity checks. Pick the attachment with `index` (from get_message's attachment list) XOR `filename` — exactly one of the two; several same-named parts come back as an ambiguous list. Refuses attachments over MAX_ATTACHMENT_MB (default 10 MB) with a clear error instead of a silent truncation — base64 costs ~33 % extra context.",
+      inputSchema: {
+        mailbox: z.string().describe("IMAP folder the message lives in"),
+        uid: z
+          .number()
+          .int()
+          .positive()
+          .describe("Message UID as returned by list_messages/search_messages"),
+        index: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe("0-based attachment position from get_message"),
+        filename: z
+          .string()
+          .optional()
+          .describe("Exact attachment filename; alternative to index"),
+        account: accountSchema,
+      },
+    },
+    async ({ mailbox, uid, index, filename, account }) => {
+      const { imap } = pool.for(account);
+      return asJson(await imap.getAttachment(mailbox, uid, { index, filename }));
     }
   );
 
@@ -321,7 +440,7 @@ export function registerMailTools(
     "move_message",
     {
       description:
-        "Move a message from one mailbox to another (e.g. Inbox → Archive). WRITE OPERATION.",
+        "Move a message from one mailbox to another (e.g. Inbox → Archive). WRITE OPERATION. Fails with a clear error if the destination mailbox does not exist (the message is then NOT moved) — create the folder first with create_folder.",
       inputSchema: {
         source_mailbox: z.string(),
         uid: z.number().int().positive(),

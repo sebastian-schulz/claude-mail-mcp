@@ -2,6 +2,36 @@
 
 All notable changes are documented here. This project follows [Semantic Versioning](https://semver.org/).
 
+## [0.2.2-folders.1] — 2026-12-25 (fork: sebastian-schulz/claude-mail-mcp, branch feature/folder-ops-attachments)
+
+Fork of upstream `maxx3250/claude-mail-mcp` v0.2.1+docs (MIT). Adds IMAP folder
+management and attachment download; no new server, no new port.
+
+### Added
+
+- **6 new tools (14 → 20):** `create_folder` (parent must exist, `subscribe` default true),
+  `rename_folder` (hierarchy moves allowed, target-exists conflict refused, INBOX protected),
+  `delete_folder` (only when empty via `STATUS MESSAGES`; never INBOX or special-use
+  Sent/Drafts/Trash/Junk), `subscribe_folder`, `unsubscribe_folder` (idempotent),
+  `get_attachment` (bytes as base64 + `sha256`, filename hardening, size limit
+  `MAX_ATTACHMENT_MB`, default **10 MB**, clear error on refusal).
+- `get_message` attachment list now carries `index` (for `get_attachment`) and `inline`.
+
+### Fixed
+
+- **`move_message` silent no-op (observed 2026-12-23):** imapflow's `messageMove`
+  returns `false` instead of throwing when the server refuses — e.g. destination
+  mailbox missing. The old code reported `success: true` anyway. Now the destination
+  is verified via LIST first and a `false` result throws a real error.
+
+### Credits
+
+- Attachment part-number derivation at any nesting depth, truncated-BODYSTRUCTURE
+  fallback, filename hardening and the size-limit helpers are adapted from the
+  MIT-licensed `feat/get-attachment` branch of `renepf/claude-mail-mcp`
+  (Copyright (c) 2026 Markus Stöger, upstream author). Tests reuse that branch's
+  stored-message fixtures and fake-IMAP harness.
+
 ## [0.2.1] — 2026-05-21
 
 Security hardening pass. No new features; no breaking API changes.

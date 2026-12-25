@@ -10,7 +10,7 @@ Self-hosted **IMAP / SMTP / CalDAV connector for Claude** with multi-account sup
 
 ## What it does
 
-Exposes 14 MCP tools to Claude:
+Exposes 20 MCP tools to Claude:
 
 **Accounts (1)**
 
@@ -18,18 +18,23 @@ Exposes 14 MCP tools to Claude:
 |------|---------|
 | `list_accounts` | List all configured mailboxes — id, label, default flag, From, CalDAV-enabled. Never returns credentials. |
 
-**Mail (9)**
+**Mail (15)**
 
 | Tool | Purpose |
 |------|---------|
 | `list_folders` | Enumerate IMAP mailboxes (`INBOX`, `Sent`, …) |
+| `create_folder` | Create a mailbox (parent must exist); subscribes by default |
+| `rename_folder` | Rename/move a mailbox incl. hierarchy moves; refuses if target exists |
+| `delete_folder` | Delete a mailbox — only when empty; never INBOX/Sent/Drafts/Trash/Junk |
+| `subscribe_folder` / `unsubscribe_folder` | Toggle subscription (idempotent) |
 | `list_messages` | Newest N messages in a folder |
 | `search_messages` | Server-side IMAP search (from/to/subject/body/date/flags) |
-| `get_message` | Full body + headers + attachment metadata |
+| `get_message` | Full body + headers + attachment metadata (with `index` for `get_attachment`) |
+| `get_attachment` | One attachment as base64 + sha256 (limit `MAX_ATTACHMENT_MB`, default 10) |
 | `send_message` | Send via SMTP, optionally copy to Sent folder |
 | `create_draft` | Build RFC-822 and APPEND to Drafts |
 | `mark_read` | Toggle `\Seen` flag |
-| `move_message` | Move between folders |
+| `move_message` | Move between folders — fails clearly if the destination does not exist |
 | `delete_message` | Delete (destructive — prefer move to Trash) |
 
 **Calendar (4)**

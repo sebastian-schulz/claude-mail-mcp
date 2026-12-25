@@ -63,6 +63,14 @@ export const config = {
    */
   authToken: required("AUTH_TOKEN"),
   publicUrl: optional("PUBLIC_URL", "http://localhost:3220"),
+
+  /**
+   * get_attachment refuses attachments whose decoded size exceeds this limit
+   * (default 10 MB — base64 in the MCP response costs ~33 % context overhead).
+   * Refused before the stream starts when the part tree allows an estimate,
+   * and again on the real bytes after download.
+   */
+  maxAttachmentMb: int("MAX_ATTACHMENT_MB", 10),
 } as const;
 
 export type Config = typeof config;
