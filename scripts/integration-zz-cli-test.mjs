@@ -46,11 +46,6 @@ const TEST2 = "Gespeichert/ZZ-Eltern";
 const UML = "Gespeichert/ZZ-Umlaut-ÄÖÜ";
 
 try {
-  // ── Baseline ────────────────────────────────────────────────────────────
-  const baseline = (await imap.listMailboxes()).map((m) => `${m.path}${m.subscribed ? " (sub)" : ""}`);
-  writeFileSync(`/tmp/zz-baseline-${Date.now()}.json`, JSON.stringify(baseline, null, 2));
-  console.log("baseline folders:", baseline.length);
-
   // ── 0. cleanup leftovers from earlier runs (test folders only, deepest first) ──
   const leftovers = (await imap.listMailboxes())
     .filter((m) => m.path.includes("ZZ-"))
@@ -64,6 +59,11 @@ try {
       console.log("cleanup skip:", m.path, e.message.slice(0, 100));
     }
   }
+
+  // ── Baseline (after cleanup, so the end-of-run diff is meaningful) ──────
+  const baseline = (await imap.listMailboxes()).map((m) => `${m.path}${m.subscribed ? " (sub)" : ""}`);
+  writeFileSync(`/tmp/zz-baseline-${Date.now()}.json`, JSON.stringify(baseline, null, 2));
+  console.log("baseline folders:", baseline.length);
 
   // ── 1. create_folder (subscribed by default) ───────────────────────────
   let r = await imap.createMailbox(TEST);
@@ -126,13 +126,19 @@ try {
 
   // ── 8. get_attachment: small PDF ok, >10 MB refused ──────────────────────
   async function findAttachment(mailbox, min, max) {
-    const list = await imap.listMessages(mailbox, { limit: 200 });
-    for (const m of list) {
-      if (m.size == null || m.size < min) continue;
-      if (max && m.size > Math.ceil(max * 1.3)) continue;
-      const d = await imap.getMessage(mailbox, m.uid);
-      const a = d.attachments.find((x) => !x.inline && x.size >= min && (!max || x.size <= max));
-      if (a) return { mailbox, uid: d.uid, index: a.index, filename: a.filename, size: a.size, messageId: d.messageId };
+    // Newest 200 by sequence plus the 2025 slice (the >10 MB reports sit there).
+    const lists = [
+      await imap.listMessages(mailbox, { limit: 200 }),
+      await imap.searchMessages(mailbox, { since: "2025-01-01", before: "2026-01-01" }, 200),
+    ];
+    for (const list of lists) {
+      for (const m of list) {
+        if (m.size == null || m.size < min) continue;
+        if (max && m.size > Math.ceil(max * 1.3)) continue;
+        const d = await imap.getMessage(mailbox, m.uid);
+        const a = d.attachments.find((x) => !x.inline && x.size >= min && (!max || x.size <= max));
+        if (a) return { mailbox, uid: d.uid, index: a.index, filename: a.filename, size: a.size, messageId: d.messageId };
+      }
     }
     return null;
   }
