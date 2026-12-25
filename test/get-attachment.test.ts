@@ -108,14 +108,14 @@ describe("get_attachment by part", () => {
   }
 
   test("an unnamed inline image is reported under an index-based name", () =>
-    fetch(stored("inline-logo"), { index: 0 }, ({ result }) => {
+    fetch(await stored("inline-logo"), { index: 0 }, ({ result }) => {
       assert.ok(!("ambiguous" in result));
       assert.equal(result.filename, "attachment-0.png");
       assert.equal(result.inline, true);
     }));
 
   test("a hostile filename is hardened before it is reported", () =>
-    fetch(stored("hostile-name"), { index: 0 }, ({ result }) => {
+    fetch(await stored("hostile-name"), { index: 0 }, ({ result }) => {
       assert.ok(!("ambiguous" in result));
       assert.ok(!/[/\\]/.test(result.filename), `no separators: ${result.filename}`);
       assert.ok(!result.filename.includes("\u202e"), "no bidi override");
@@ -124,13 +124,13 @@ describe("get_attachment by part", () => {
 
 describe("selection by filename", () => {
   test("exact match works", () =>
-    fetch(stored("two-attachments"), { filename: "B.pdf" }, ({ result }) => {
+    fetch(await stored("two-attachments"), { filename: "B.pdf" }, ({ result }) => {
       assert.ok(!("ambiguous" in result));
       assert.equal(result.filename, "B.pdf");
     }));
 
   test("two same-named parts come back as an ambiguous list, nothing is downloaded", () =>
-    fetch(stored("same-names"), { filename: "scan.pdf" }, ({ result, server }) => {
+    fetch(await stored("same-names"), { filename: "scan.pdf" }, ({ result, server }) => {
       assert.ok("ambiguous" in result);
       assert.equal(result.matches.length, 2);
       assert.deepEqual(server.downloads, []);
@@ -167,7 +167,7 @@ describe("selection by filename", () => {
 
 describe("fallback and edge cases", () => {
   test("a truncated BODYSTRUCTURE falls back to parsing the full source", () =>
-    fetch(stored("text-attachment", "truncated"), { index: 0 }, ({ result, server }) => {
+    fetch(await stored("text-attachment", "truncated"), { index: 0 }, ({ result, server }) => {
       assert.ok(!("ambiguous" in result));
       assert.equal(result.strategy, "fallback");
       assert.deepEqual(server.downloads, [], "fallback never calls download()");
@@ -186,7 +186,7 @@ describe("fallback and edge cases", () => {
   });
 
   test("an empty attachment is 0 bytes with empty base64", () =>
-    fetch(stored("empty-attachment"), { index: 0 }, ({ result }) => {
+    fetch(await stored("empty-attachment"), { index: 0 }, ({ result }) => {
       assert.ok(!("ambiguous" in result));
       assert.equal(result.size, 0);
       assert.equal(result.content_base64, "");
