@@ -102,7 +102,8 @@ try {
   await expectThrow("rename INBOX refused", () => imap.renameMailbox("INBOX", "INBOX2"), /INBOX/);
   await expectThrow("rename missing source refused", () => imap.renameMailbox("Gespeichert/GIBT-NICHT", "X"), /does not exist/);
   await expectThrow("delete INBOX refused", () => imap.deleteMailbox("INBOX"), /INBOX/);
-  await expectThrow("delete special-use refused", () => imap.deleteMailbox("Trash"), /special-use/);
+  const trashPath = (await imap.listMailboxes()).find((m) => m.specialUse === "\\Trash")?.path ?? "Papierkorb";
+  await expectThrow("delete special-use refused", () => imap.deleteMailbox(trashPath), /special-use/);
 
   // ── 7. move_message fix live ────────────────────────────────────────────
   await expectThrow("move to missing dest now FAILS", () => imap.moveMessage(`${TEST2}/ZZ-Umzug`, uid, "Gespeichert/GIBT-NICHT"), /does not exist.*NOT moved/);
@@ -121,8 +122,9 @@ try {
     }
     return null;
   }
-  const small = (await findAttachment("Wohnen/LQ - Bau", 1_000_000, 8_000_000)) ?? (await findAttachment("Rechnungen", 300_000, 8_000_000));
-  const big = await findAttachment("Wohnen/LQ - Bau", 10_000_000, undefined);
+  const bauPath = (await imap.listMailboxes()).find((m) => m.path.endsWith("LQ - Bau"))?.path ?? "Gespeichert/Wohnen/LQ - Bau";
+  const small = (await findAttachment(bauPath, 1_000_000, 8_000_000)) ?? (await findAttachment("Rechnungen", 300_000, 8_000_000));
+  const big = await findAttachment(bauPath, 10_000_000, undefined);
   if (small) {
     const res = await imap.getAttachment(small.mailbox, small.uid, { index: small.index });
     const bytes = Buffer.from(res.content_base64, "base64");
